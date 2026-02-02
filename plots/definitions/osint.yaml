@@ -1,0 +1,24 @@
+plots:
+  - id: source_bar
+    label: OSINT Reports by Source
+    type: bar
+    x: source
+    drilldown:
+      mode: single
+      fields: [source, created_at, title, country, url]
+
+  - id: monthly_osint_trend
+    label: Monthly OSINT Reporting Trend
+    type: line
+    x: date
+
+  - id: country_source_heatmap
+    label: OSINT Heatmap (Country × Source)
+    type: heatmap
+    x: source
+    y: country
+
+  - id: country_topic_treemap
+    label: Country → Topic Distribution
+    type: treemap
+    path: [country, topic]

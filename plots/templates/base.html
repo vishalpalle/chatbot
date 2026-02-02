@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Incident Analysis Dashboard</title>
+
+<style>
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont,
+               'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif;
+  background: #FAFAFA;
+}
+
+/* ---------- LAYOUT ---------- */
+
+#plot-container {
+  padding: 20px;
+}
+
+.plotly-graph-div {
+  width: 100% !important;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+
+/* ---------- SUMMARY ---------- */
+
+#plot-summary {
+  padding: 16px 24px;
+  background: #F9FAFB;
+  border-top: 1px solid #E5E7EB;
+  font-size: 14px;
+}
+
+/* ---------- DRILL DOWN ---------- */
+
+#details {
+  background: #FFFFFF;
+  border-top: 2px solid #E5E7EB;
+  padding: 24px 32px;
+  display: none;
+}
+
+#details.visible {
+  display: block;
+}
+
+#detail-content h3 {
+  margin-top: 0;
+}
+
+#detail-content ul {
+  padding-left: 0;
+  margin-top: 16px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+/* record card */
+#detail-content li {
+  list-style: none;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  background: #FAFAFA;
+  border-left: 4px solid #3B82F6;
+  border-radius: 6px;
+  line-height: 1.5;
+}
+</style>
+</head>
+
+<body>
+
+<div id="plot-container">
+  {{ plot_html | safe }}
+</div>
+
+<div id="plot-summary">
+  <strong>Loading summary…</strong>
+</div>
+
+<div id="details">
+  <div id="detail-content"></div>
+</div>
+
+<script>
+const records = {{ records_json | safe }};
+const fields = {{ drill_fields | safe }};
+const drillMode = "{{ drill_mode }}";
+const xField = "{{ x_field }}";
+const yField = "{{ y_field }}";
+
+const details = document.getElementById("details");
+const content = document.getElementById("detail-content");
+
+/* ---------- HUMAN READABLE SENTENCE ---------- */
+function formatIncident(r) {
+  const date =
+    r.date_of_attack || r.date || r.created_at || "";
+  const location =
+    r.location_description || r.location || r.place || "";
+  const category =
+    r.attack_type || r.category || "incident";
+  const vessel =
+    r.vessel_name || r.vessel || "";
+  const country = r.country || r.flag || "";
+
+  let s = "An incident occurred";
+
+  if (date) s += ` on ${new Date(date).toDateString()}`;
+  if (category) s += ` involving ${category}`;
+  if (vessel) s += ` aboard the vessel ${vessel}`;
+  if (location) {
+    s += ` near ${location}`;
+    if (country && !location.toLowerCase().includes(country.toLowerCase())) {
+      s += `, ${country}`;
+    }
+  } else if (country) {
+    s += ` in ${country}`;
+  }
+
+  return s + ".";
+}
+
+/* ---------- SHOW DETAILS ---------- */
+function showDetails(title, rows) {
+  const MAX = 50;
+
+  let html = `
+    <h3>${title}</h3>
+    <p><strong>${rows.length}</strong> incidents found</p>
+    <ul>
+  `;
+
+  rows.slice(0, MAX).forEach(r => {
+    html += `<li>${formatIncident(r)}</li>`;
+  });
+
+  if (rows.length > MAX) {
+    html += `<li><em>Showing first ${MAX} incidents only.</em></li>`;
+  }
+
+  html += "</ul>";
+
+  content.innerHTML = html;
+  details.classList.add("visible");
+}
+
+/* ---------- MONTH MATCH ---------- */
+function sameMonth(a, b) {
+  const da = new Date(a);
+  const db = new Date(b);
+  return da.getFullYear() === db.getFullYear() &&
+         da.getMonth() === db.getMonth();
+}
+
+/* ---------- ON LOAD ---------- */
+window.addEventListener("load", () => {
+
+  /* ---- AUTO SUMMARY ---- */
+  const summary = {};
+  records.forEach(r => {
+    const k = r.attack_type || r.category || "Other";
+    summary[k] = (summary[k] || 0) + 1;
+  });
+
+  const top = Object.entries(summary)
+    .sort((a,b) => b[1] - a[1])
+    .slice(0,3)
+    .map(([k,v]) => `${k} (${v})`)
+    .join(", ");
+
+  const summaryEl = document.getElementById("plot-summary");
+  summaryEl.innerHTML = top
+    ? `<strong>Summary:</strong> Most incidents fall under ${top}.`
+    : `<strong>Summary:</strong> ${records.length} total records.`;
+
+  /* ---- DRILLDOWN ---- */
+  const gd = document.querySelector(".plotly-graph-div");
+  if (!gd || !drillMode) return;
+
+  gd.on("plotly_click", e => {
+    const p = e.points[0];
+    let filtered = [];
+    let title = "";
+
+    if (drillMode === "single") {
+      title = p.x;
+      filtered = records.filter(r => r[xField] === p.x);
+    }
+    else if (drillMode === "month") {
+      title = p.x;
+      filtered = records.filter(r => sameMonth(r[xField], p.x));
+    }
+    else if (drillMode === "pair") {
+      title = `${p.y} × ${p.x}`;
+      filtered = records.filter(
+        r => r[xField] === p.x && r[yField] === p.y
+      );
+    }
+    else if (drillMode === "treemap") {
+      title = p.label;
+      filtered = records.filter(r =>
+        fields.some(f => r[f] === p.label)
+      );
+    }
+
+    if (filtered.length) {
+      showDetails(title, filtered);
+    }
+  });
+
+  gd.on("plotly_doubleclick", () => {
+    details.classList.remove("visible");
+    content.innerHTML = "";
+  });
+});
+</script>
+
+</body>
+</html>

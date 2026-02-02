@@ -1,0 +1,24 @@
+plots:
+  - id: category_bar
+    label: Incidents by Category
+    type: bar
+    x: category
+    drilldown:
+      mode: single
+      fields: [category, date, country, sub_category, location, description]
+
+  - id: monthly_trend
+    label: Monthly Incident Trend
+    type: line
+    x: date
+
+  - id: country_category_heatmap
+    label: Incidents Heatmap (Country × Category)
+    type: heatmap
+    x: category
+    y: country
+
+  - id: category_subcategory_treemap
+    label: Category → Sub Category Distribution
+    type: treemap
+    path: [category, sub_category]

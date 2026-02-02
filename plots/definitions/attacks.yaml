@@ -1,0 +1,38 @@
+plots:
+  - id: attack_type_bar
+    label: Attacks by Type
+    type: bar
+    x: attack_type
+    drilldown:
+      mode: single
+      fields:
+        - attack_type
+        - date_of_attack
+        - location_description
+        - vessel_name
+        - country
+
+  - id: monthly_attack_trend
+    label: Monthly Attack Trend
+    type: line
+    x: date_of_attack
+    drilldown:
+      mode: month
+      fields: [date_of_attack, attack_type, location_description, country]
+
+  - id: country_attack_heatmap
+    label: Attacks Heatmap (Country × Attack Type)
+    type: heatmap
+    x: attack_type
+    y: country
+    drilldown:
+      mode: pair
+      fields: [date_of_attack, location_description, vessel_name]
+
+  - id: country_attack_treemap
+    label: Country → Attack Type Distribution
+    type: treemap
+    path: [eez_country, attack_type]
+    drilldown:
+      mode: treemap
+      fields: [date_of_attack, attack_type, location_description, vessel_name]
